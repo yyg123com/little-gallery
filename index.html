@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="小小画廊：用小手势，把孩子的画作变成一面会呼吸的展墙。">
+    <title>小小画廊 · 孩子的画，值得一面墙</title>
+
+    <style>
+        :root {
+            --gold: #e9c97f;
+            --gold-bright: #f6dfa6;
+            --cream: #f7ecd8;
+            --ink: #0a0f1c;
+        }
+
+        * { box-sizing: border-box; }
+
+        html, body { margin: 0; height: 100%; overflow: hidden; }
+
+        body {
+            background:
+                radial-gradient(120% 90% at 50% 6%, #1b2a47 0%, #101a2c 40%, #070a12 100%);
+            color: var(--cream);
+            font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #canvas-container {
+            position: fixed; inset: 0; z-index: 1;
+            cursor: grab;
+        }
+        #canvas-container:active { cursor: grabbing; }
+
+        /* ===== 界面层 ===== */
+        #ui-layer {
+            position: fixed; inset: 0; z-index: 10;
+            pointer-events: none;
+        }
+
+        .brand {
+            position: absolute; top: 34px; left: 42px;
+            max-width: 48vw;
+            pointer-events: none;
+        }
+        .brand::before {
+            content: "";
+            position: absolute;
+            inset: -48px -92px -42px -72px;
+            z-index: -1;
+            background: radial-gradient(closest-side, rgba(6, 9, 16, 0.78), rgba(6, 9, 16, 0.3) 58%, transparent 82%);
+            pointer-events: none;
+        }
+        .brand h1 {
+            margin: 0;
+            font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+            font-size: clamp(34px, 4.6vw, 64px);
+            font-weight: 600;
+            line-height: 1.1;
+            letter-spacing: 0.14em;
+            color: #fdf3dd;
+            text-shadow: 0 0 46px rgba(255, 212, 138, 0.42), 0 2px 18px rgba(0, 0, 0, 0.5);
+        }
+        .brand .subtitle {
+            margin: 14px 0 0 4px;
+            font-size: 13px;
+            letter-spacing: 0.24em;
+            color: rgba(247, 236, 216, 0.62);
+        }
+        .brand .hint-text {
+            margin: 16px 0 0 4px;
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            color: rgba(247, 236, 216, 0.52);
+            text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+        }
+
+        .controls-wrapper {
+            position: absolute; top: 34px; right: 38px;
+            display: flex; flex-direction: column; align-items: flex-end; gap: 9px;
+            pointer-events: auto;
+        }
+        .btn-group {
+            display: flex; flex-direction: column; gap: 9px;
+            align-items: stretch;
+        }
+        .control-btn {
+            display: flex; align-items: center; justify-content: center; gap: 9px;
+            min-width: 176px;
+            padding: 11px 18px;
+            border: 1px solid rgba(233, 201, 127, 0.32);
+            border-radius: 7px;
+            background: rgba(9, 15, 27, 0.55);
+            color: #efdcb0;
+            font-family: inherit;
+            font-size: 12px;
+            letter-spacing: 0.16em;
+            cursor: pointer;
+            backdrop-filter: blur(9px);
+            -webkit-backdrop-filter: blur(9px);
+            transition: all 0.3s ease;
+        }
+        .control-btn:hover {
+            border-color: rgba(233, 201, 127, 0.8);
+            background: rgba(233, 201, 127, 0.13);
+            box-shadow: 0 0 20px rgba(233, 201, 127, 0.16);
+        }
+        .control-btn.active {
+            background: linear-gradient(180deg, #f2d99b, #d9b364);
+            border-color: #f2d99b;
+            color: #1c1506;
+        }
+        .control-btn .ico { font-size: 15px; line-height: 1; }
+        .controls-wrapper .micro-hint {
+            font-size: 10px;
+            letter-spacing: 0.06em;
+            color: rgba(247, 236, 216, 0.34);
+            text-align: right;
+        }
+
+        input[type="file"] { display: none; }
+
+        /* ===== 模式切换 ===== */
+        #mode-bar {
+            position: fixed; left: 50%; bottom: 28px;
+            transform: translateX(-50%);
+            display: flex; gap: 6px;
+            padding: 6px;
+            border-radius: 999px;
+            background: rgba(8, 13, 24, 0.6);
+            border: 1px solid rgba(233, 201, 127, 0.18);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 20;
+            pointer-events: auto;
+        }
+        .mode-btn {
+            appearance: none;
+            border: 0;
+            background: transparent;
+            color: rgba(247, 236, 216, 0.62);
+            font-family: inherit;
+            font-size: 13px;
+            letter-spacing: 0.1em;
+            padding: 9px 20px;
+            border-radius: 999px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.25s ease;
+        }
+        .mode-btn:hover { color: #fdf3dd; background: rgba(233, 201, 127, 0.1); }
+        .mode-btn.active {
+            background: linear-gradient(180deg, #f2d99b, #d9b364);
+            color: #1c1506;
+            box-shadow: 0 0 24px rgba(233, 201, 127, 0.35);
+        }
+
+        /* ===== 画作数量 ===== */
+        #art-count {
+            position: fixed; right: 34px; bottom: 30px;
+            z-index: 20;
+            padding: 9px 15px;
+            border-radius: 999px;
+            border: 1px solid rgba(233, 201, 127, 0.18);
+            background: rgba(8, 13, 24, 0.5);
+            backdrop-filter: blur(9px);
+            -webkit-backdrop-filter: blur(9px);
+            color: rgba(247, 236, 216, 0.72);
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            transition: opacity 0.4s ease;
+        }
+        #art-count::before {
+            content: "";
+            display: inline-block;
+            width: 6px; height: 6px;
+            margin-right: 8px;
+            border-radius: 50%;
+            background: var(--gold);
+            box-shadow: 0 0 10px var(--gold);
+            vertical-align: middle;
+        }
+
+        /* ===== 摄像头预览 ===== */
+        #webcam-wrapper {
+            position: fixed; left: 34px; bottom: 30px;
+            width: 152px; height: 114px;
+            border: 1px solid rgba(233, 201, 127, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            background: #000;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+        #webcam {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            display: block;
+        }
+        #debug-info {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            padding: 4px 6px;
+            background: rgba(0, 0, 0, 0.5);
+            color: rgba(247, 236, 216, 0.82);
+            font-size: 10px;
+            letter-spacing: 0.04em;
+            text-align: center;
+        }
+
+        /* ===== 提示浮层 ===== */
+        #msg-box {
+            position: fixed; left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            min-width: 220px; max-width: 82vw;
+            padding: 16px 22px;
+            border: 1px solid rgba(233, 201, 127, 0.5);
+            border-radius: 10px;
+            background: rgba(9, 15, 27, 0.94);
+            color: #f7ecd8;
+            font-size: 14px;
+            letter-spacing: 0.06em;
+            text-align: center;
+            line-height: 1.7;
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+        #msg-box.show { opacity: 1; }
+
+        /* ===== 加载 ===== */
+        #loader {
+            position: fixed; inset: 0;
+            z-index: 100;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            background: #080c16;
+            transition: opacity 0.7s ease;
+        }
+        .loader-text {
+            margin-top: 18px;
+            font-size: 12px;
+            letter-spacing: 0.4em;
+            color: rgba(233, 201, 127, 0.82);
+        }
+        .spinner {
+            width: 42px; height: 42px;
+            border: 1px solid rgba(233, 201, 127, 0.16);
+            border-top-color: var(--gold);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== 收起界面（H 键） ===== */
+        body.hide-ui .brand,
+        body.hide-ui .controls-wrapper,
+        body.hide-ui #mode-bar,
+        body.hide-ui #art-count,
+        body.hide-ui #webcam-wrapper {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        .brand, .controls-wrapper { transition: opacity 0.4s ease; }
+
+        /* ===== 窄屏适配 ===== */
+        @media (max-width: 760px) {
+            .brand { top: 20px; left: 20px; max-width: 60vw; }
+            .brand h1 { font-size: clamp(26px, 8vw, 38px); letter-spacing: 0.1em; }
+            .brand .subtitle { margin-top: 9px; font-size: 11px; letter-spacing: 0.14em; }
+            .brand .hint-text { display: none; }
+
+            .controls-wrapper { top: 18px; right: 14px; gap: 7px; }
+            .control-btn {
+                min-width: 0;
+                padding: 8px 12px;
+                font-size: 11px;
+                letter-spacing: 0.06em;
+                gap: 6px;
+                border-radius: 6px;
+            }
+            .control-btn .ico { font-size: 13px; }
+            .controls-wrapper .micro-hint { display: none; }
+
+            #mode-bar { bottom: 16px; gap: 2px; padding: 5px; }
+            .mode-btn { padding: 8px 12px; font-size: 12px; letter-spacing: 0.04em; }
+
+            #art-count {
+                right: 14px; bottom: 84px;
+                font-size: 11px; padding: 7px 11px;
+            }
+            #webcam-wrapper {
+                left: 14px; bottom: 84px;
+                width: 104px; height: 78px;
+            }
+        }
+    </style>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+                "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm"
+            }
+        }
+    </script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+        <div class="loader-text">正在布置画廊…</div>
+    </div>
+
+    <script>
+        // 首次加载依赖 CDN；如果网络不通，至少给一句明确的中文提示
+        setTimeout(function () {
+            var loader = document.getElementById('loader');
+            if (!loader) return;
+            var text = loader.querySelector('.loader-text');
+            if (text) text.textContent = '加载有点慢，请检查网络后刷新页面';
+        }, 12000);
+    </script>
+
+    <div id="msg-box"></div>
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <header class="brand">
+            <h1>小小画廊</h1>
+            <p class="subtitle">孩子的画，值得一面墙</p>
+            <p class="hint-text">拖拽旋转 · 点击画作放大 · 按 H 收起界面</p>
+        </header>
+
+        <div class="controls-wrapper">
+            <div class="btn-group">
+                <div class="control-btn" id="cam-btn">
+                    <span class="ico">📷</span><span id="cam-btn-text">开启手势</span>
+                </div>
+                <label class="control-btn" title="从电脑里选择一个装满画作的文件夹">
+                    <span class="ico">📁</span>选择文件夹
+                    <input type="file" id="folder-input" webkitdirectory directory multiple>
+                </label>
+                <label class="control-btn" title="挑选一张或几张孩子的画">
+                    <span class="ico">🖼️</span>选择照片
+                    <input type="file" id="file-input" multiple accept="image/*">
+                </label>
+            </div>
+            <div class="micro-hint">也可以把画作放进 images 文件夹</div>
+        </div>
+
+        <div id="mode-bar">
+            <button class="mode-btn" type="button" data-mode="TREE" onclick="setMode('TREE')">展墙</button>
+            <button class="mode-btn" type="button" data-mode="SCATTER" onclick="setMode('SCATTER')">散开</button>
+            <button class="mode-btn" type="button" data-mode="FOCUS_RANDOM" onclick="setMode('FOCUS_RANDOM')">随机看画</button>
+        </div>
+    </div>
+
+    <div id="art-count">墙上还没有画</div>
+
+    <div id="webcam-wrapper">
+        <video id="webcam" autoplay playsinline webkit-playsinline></video>
+        <div id="debug-info">手势未开启</div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+        import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+        import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+        import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+        /* =========================================================
+           一、配置与状态
+           ========================================================= */
+        const SMALL_SCREEN = window.matchMedia('(max-width: 760px)').matches;
+
+        const CONFIG = {
+            colors: {
+                bg: 0x070a12,
+                fog: 0x070a12,
+                cream: 0xf7e8c8,
+                gold: 0xe9c97f,
+                paper: 0xfbf3e1
+            },
+            wall: {
+                radius: 22,
+                span: THREE.MathUtils.degToRad(140),
+                height: 22,
+                centerZ: 14
+            },
+            particles: {
+                count: SMALL_SCREEN ? 1100 : 1600,
+                dustCount: SMALL_SCREEN ? 650 : 900
+            },
+            photos: {
+                max: 60,
+                prefLongSide: 8.4,
+                maxCols: 6
+            },
+            camera: { z: 44, fov: 45 },
+            bloom: { strength: 0.22, radius: 0.4, threshold: 0.96 },
+            preload: { scanCount: 24 },
+            sampleDelay: 1600
+        };
+
+        const STATE = {
+            mode: 'TREE',
+            focusTarget: null,
+            hand: { detected: false, x: 0, y: 0 },
+            rotation: { x: 0, y: 0 },
+            touch: { active: false, startX: 0, startY: 0, lastX: 0, lastY: 0 }
+        };
+
+        const MODE_LABEL = { TREE: '展墙', SCATTER: '散开', FOCUS: '看画' };
+        const STILL = new URLSearchParams(location.search).has('still');
+
+        /* =========================================================
+           二、墙面几何：凹弧形展墙
+           theta 为角度，半径越大越靠近墙，中心在 z = centerZ - radius
+           ========================================================= */
+        const WALL = CONFIG.wall;
+
+        function wallPoint(theta, y, radius) {
+            return new THREE.Vector3(
+                Math.sin(theta) * radius,
+                y,
+                WALL.centerZ - Math.cos(theta) * radius
+            );
+        }
+
+        function wallTopY() {
+            return WALL.height / 2 - 0.6;
+        }
+
+        /* =========================================================
+           三、全局变量
+           ========================================================= */
+        let scene, camera, renderer, composer;
+        let mainGroup, photoMeshGroup, decorGroup;
+        let clock = new THREE.Clock();
+        let particleSystem = [];
+        let handLandmarker = null;
+        let video;
+        let isCameraRunning = false;
+        let sampleMode = false;
+        let sampleTimer = null;
+        let decorMats = [];
+        let decorOpacity = 1;
+        let lastUIMode = null;
+
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const _tmpScale = new THREE.Vector3();
+        const _tmpVec = new THREE.Vector3();
+        const _inverse = new THREE.Matrix4();
+        const _focusLocal = new THREE.Vector3();
+
+        const debugInfo = document.getElementById('debug-info');
+        const camBtn = document.getElementById('cam-btn');
+        const camBtnText = document.getElementById('cam-btn-text');
+        const artCountEl = document.getElementById('art-count');
+
+        /* =========================================================
+           四、初始化
+           ========================================================= */
+        async function init() {
+            initThree();
+            setupEnvironment();
+            setupLights();
+            createFloorGlow();
+            createParticles();
+            createDust();
+            createDecor();
+            createGalleryStructure();
+            setupPostProcessing();
+            setupEvents();
+            setupTouchAndClick();
+            updatePhotoLayout();
+            updateArtCount();
+            loadPredefinedImages();
+
+            // 没有放本地画作时，先挂上几张示例小画，避免一面空墙
+            if (STILL) {
+                maybeAddSampleArt();
+                settleScene();
+                let stillFrames = 0;
+                const loop = () => {
+                    composer.render();
+                    stillFrames += 1;
+                    if (stillFrames < 12) requestAnimationFrame(loop);
+                };
+                requestAnimationFrame(loop);
+            } else {
+                sampleTimer = setTimeout(maybeAddSampleArt, CONFIG.sampleDelay);
+                animate();
+            }
+
+            setupDebugPanel();
+
+            const loader = document.getElementById('loader');
+            loader.style.opacity = '0';
+            setTimeout(() => loader.remove(), 800);
+        }
+
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(CONFIG.colors.fog, 0.008);
+
+            camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, window.innerWidth / window.innerHeight, 0.1, 1000);
+            updateCameraFraming();
+
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                powerPreference: 'high-performance',
+                preserveDrawingBuffer: STILL
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, SMALL_SCREEN ? 1.5 : 2));
+            renderer.toneMapping = THREE.ReinhardToneMapping;
+            renderer.toneMappingExposure = 1.2;
+            container.appendChild(renderer.domElement);
+
+            mainGroup = new THREE.Group();
+            scene.add(mainGroup);
+            photoMeshGroup = new THREE.Group();
+            mainGroup.add(photoMeshGroup);
+        }
+
+        function updateCameraFraming() {
+            if (!camera) return;
+            const portrait = window.innerWidth / window.innerHeight < 0.95;
+            camera.position.set(0, 2.4, portrait ? 60 : CONFIG.camera.z);
+            camera.lookAt(0, 0.5, -4);
+        }
+
+        function setupEnvironment() {
+            const pmremGenerator = new THREE.PMREMGenerator(renderer);
+            scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+        }
+
+        function setupLights() {
+            scene.add(new THREE.AmbientLight(0xfff0da, 0.55));
+            scene.add(new THREE.HemisphereLight(0xcfddff, 0x241a10, 0.3));
+
+            const key = new THREE.SpotLight(0xffd9a3, 320, 0, 0.75, 0.6, 1.4);
+            key.position.set(12, 32, 38);
+            key.target.position.set(0, 0, -8);
+            scene.add(key, key.target);
+
+            const rim = new THREE.SpotLight(0x8fa8ff, 160, 0, 0.85, 0.7, 1.2);
+            rim.position.set(-34, 20, -22);
+            rim.target.position.set(0, 0, -6);
+            scene.add(rim, rim.target);
+
+            const warm = new THREE.PointLight(0xffc48a, 0.8, 80, 2);
+            warm.position.set(0, 2, 10);
+            scene.add(warm);
+        }
+
+        function setupPostProcessing() {
+            const renderScene = new RenderPass(scene, camera);
+            const bloomPass = new UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                CONFIG.bloom.strength,
+                CONFIG.bloom.radius,
+                CONFIG.bloom.threshold
+            );
+            composer = new EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+        }
+
+        function createFloorGlow() {
+            const size = 512;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            grad.addColorStop(0, 'rgba(255, 214, 150, 0.5)');
+            grad.addColorStop(0.45, 'rgba(255, 190, 120, 0.16)');
+            grad.addColorStop(1, 'rgba(255, 180, 100, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size, size);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+
+            const plane = new THREE.Mesh(
+                new THREE.PlaneGeometry(72, 52),
+                new THREE.MeshBasicMaterial({
+                    map: tex,
+                    transparent: true,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false,
+                    opacity: 0.05
+                })
+            );
+            plane.rotation.x = -Math.PI / 2;
+            plane.position.set(0, -12.2, -4);
+            scene.add(plane);
+        }
+
+        /* =========================================================
+           五、粒子：展墙上的彩纸、颜料点与蜡笔
+           ========================================================= */
+        class Particle {
+            constructor(mesh, type, isDust = false) {
+                this.mesh = mesh;
+                this.type = type;
+                this.isDust = isDust;
+                this.posTree = new THREE.Vector3();
+                this.posScatter = new THREE.Vector3();
+                this.baseScale = mesh.scale.x || 1;
+                this.layoutScale = this.baseScale;
+                this.focusScale = 4.6;
+                this.wallTheta = 0;
+                this.wallTilt = 0;
+                this.jitter = Math.random();
+
+                const speedMult = (type === 'PHOTO') ? 0.25 : 1.4;
+                this.spinSpeed = new THREE.Vector3(
+                    (Math.random() - 0.5) * speedMult,
+                    (Math.random() - 0.5) * speedMult,
+                    (Math.random() - 0.5) * speedMult
+                );
+
+                this.calculatePositions();
+            }
+
+            calculatePositions() {
+                if (this.type === 'PHOTO') {
+                    this.posTree.set(0, 0, 0);
+                    // 画作散开时留在展墙附近，不要冲到镜头前
+                    this.posScatter.set(
+                        THREE.MathUtils.randFloatSpread(46),
+                        THREE.MathUtils.randFloatSpread(28),
+                        -22 + Math.random() * 32
+                    );
+                    return;
+                }
+
+                const half = WALL.height / 2;
+                const spanHalf = WALL.span / 2;
+                const kind = Math.random();
+                let theta, y, r;
+
+                if (kind < 0.64) {
+                    // 墙面上的光点
+                    theta = (Math.random() * 2 - 1) * spanHalf * 0.99;
+                    y = -half + 0.6 + Math.random() * (10.2 + half - 0.6);
+                    r = WALL.radius + (Math.random() - 0.5) * 1.2;
+                } else if (kind < 0.73) {
+                    // 顶部花边
+                    theta = (Math.random() * 2 - 1) * spanHalf * 0.99;
+                    y = wallTopY() + (Math.random() - 0.5) * 0.36;
+                    r = WALL.radius + (Math.random() - 0.5) * 0.45;
+                } else if (kind < 0.81) {
+                    // 底部灯带
+                    theta = (Math.random() * 2 - 1) * spanHalf * 0.99;
+                    y = -half - 0.2 + (Math.random() - 0.5) * 0.8;
+                    r = WALL.radius + (Math.random() - 0.5) * 0.55;
+                } else if (kind < 0.9) {
+                    // 分段立柱
+                    const posts = [-1, -0.62, 0, 0.62, 1];
+                    theta = posts[Math.floor(Math.random() * posts.length)] * spanHalf * 0.985;
+                    y = -half + Math.random() * WALL.height;
+                    r = WALL.radius + (Math.random() - 0.5) * 0.4;
+                } else {
+                    // 地面基座
+                    theta = (Math.random() * 2 - 1) * spanHalf * 1.02;
+                    y = -half - 1.0 - Math.random() * 1.4;
+                    r = WALL.radius + (Math.random() * 2 - 1) * 6;
+                }
+
+                this.posTree.copy(wallPoint(theta, y, r));
+                this.calculateScatter(9, 22);
+            }
+
+            calculateScatter(minR, maxR) {
+                const radius = minR + Math.random() * (maxR - minR);
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                this.posScatter.set(
+                    radius * Math.sin(phi) * Math.cos(theta),
+                    radius * Math.sin(phi) * Math.sin(theta),
+                    radius * Math.cos(phi)
+                );
+            }
+
+            update(dt, mode, focusMesh, focusLocal) {
+                const mesh = this.mesh;
+                const focused = focusMesh !== null && mesh === focusMesh;
+                let target = this.posTree;
+
+                if (mode === 'SCATTER') {
+                    target = this.posScatter;
+                } else if (mode === 'FOCUS') {
+                    if (focused) target = focusLocal;
+                    else if (this.type === 'PHOTO') target = this.posScatter;
+                    else if (this.isDust) target = this.posScatter;
+                    else target = this.posTree;
+                }
+
+                if (this.isDust && mode === 'TREE') {
+                    _tmpVec.copy(this.posTree);
+                    _tmpVec.x += Math.sin(clock.elapsedTime * 0.5 + this.jitter * 12) * 0.8;
+                    _tmpVec.y += Math.cos(clock.elapsedTime * 0.42 + this.jitter * 9) * 0.8;
+                    target = _tmpVec;
+                }
+
+                const lerpSpeed = focused ? 6.0 : 2.2;
+                mesh.position.lerp(target, Math.min(1, lerpSpeed * dt));
+
+                if (this.type === 'PHOTO') {
+                    if (mode === 'TREE') {
+                        mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, 0, Math.min(1, 6 * dt));
+                        mesh.rotation.y = THREE.MathUtils.lerp(mesh.rotation.y, -this.wallTheta, Math.min(1, 6 * dt));
+                        mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, this.wallTilt, Math.min(1, 6 * dt));
+                    } else if (mode === 'FOCUS' && focused) {
+                        mesh.lookAt(camera.position);
+                    } else if (mode === 'SCATTER') {
+                        mesh.rotation.x += this.spinSpeed.x * dt;
+                        mesh.rotation.y += this.spinSpeed.y * dt;
+                        mesh.rotation.z += this.spinSpeed.z * dt;
+                    }
+                } else {
+                    if (mode === 'SCATTER') {
+                        mesh.rotation.x += this.spinSpeed.x * dt;
+                        mesh.rotation.y += this.spinSpeed.y * dt;
+                        mesh.rotation.z += this.spinSpeed.z * dt;
+                    } else {
+                        const level = mode === 'TREE' ? 1 : 0.25;
+                        mesh.rotation.x = THREE.MathUtils.lerp(mesh.rotation.x, 0, Math.min(1, 1.5 * dt));
+                        mesh.rotation.z = THREE.MathUtils.lerp(mesh.rotation.z, 0, Math.min(1, 1.5 * dt));
+                        mesh.rotation.y += 0.12 * level * dt;
+                    }
+                }
+
+                let s = this.baseScale;
+                if (this.isDust) {
+                    s = this.baseScale * (0.55 + 0.45 * Math.sin(clock.elapsedTime * 1.7 + this.mesh.id));
+                    if (mode === 'SCATTER') s *= 1.6;
+                    if (mode === 'FOCUS') s *= 0.3;
+                } else if (this.type === 'PHOTO') {
+                    if (mode === 'SCATTER') s = this.layoutScale * 1.15;
+                    else if (mode === 'FOCUS') s = focused ? this.focusScale : this.layoutScale * 0.72;
+                    else s = this.layoutScale;
+                } else if (mode === 'FOCUS') {
+                    s *= 0.3;
+                }
+
+                mesh.scale.lerp(_tmpScale.set(s, s, s), Math.min(1, 5 * dt));
+            }
+        }
+
+        function particleMaterial(color, emissive, emissiveIntensity, metalness, roughness) {
+            return new THREE.MeshStandardMaterial({
+                color,
+                emissive,
+                emissiveIntensity,
+                metalness,
+                roughness
+            });
+        }
+
+        function createParticles() {
+            const paperGeo = new THREE.BoxGeometry(0.46, 0.46, 0.1);
+            const dotGeo = new THREE.SphereGeometry(0.24, 10, 10);
+            const crayonGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.6, 6);
+
+            const mats = [
+                particleMaterial(0xe8c17a, 0x8a5a12, 0.35, 1.0, 0.3),
+                particleMaterial(0xf1e3c4, 0x6b4f24, 0.18, 0.05, 0.6),
+                particleMaterial(0x93d2b6, 0x1f6b52, 0.35, 0.1, 0.5),
+                particleMaterial(0x8fbde3, 0x1f4f7a, 0.35, 0.1, 0.5),
+                particleMaterial(0xee9c82, 0x7a2a18, 0.32, 0.1, 0.5),
+                particleMaterial(0xbfa8e4, 0x3a2a6a, 0.35, 0.1, 0.5)
+            ];
+
+            const pick = () => mats[Math.floor(Math.random() * mats.length)];
+
+            for (let i = 0; i < CONFIG.particles.count; i++) {
+                const r = Math.random();
+                let mesh, type;
+
+                if (r < 0.58) {
+                    mesh = new THREE.Mesh(paperGeo, pick());
+                    type = 'PAPER';
+                } else if (r < 0.82) {
+                    mesh = new THREE.Mesh(dotGeo, pick());
+                    type = 'DOT';
+                } else {
+                    mesh = new THREE.Mesh(crayonGeo, pick());
+                    type = 'CRAYON';
+                }
+
+                const s = 0.35 + Math.random() * 0.55;
+                mesh.scale.setScalar(s);
+                mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+
+                mainGroup.add(mesh);
+                particleSystem.push(new Particle(mesh, type));
+            }
+        }
+
+        function createDust() {
+            const geo = new THREE.TetrahedronGeometry(0.075, 0);
+            const mat = new THREE.MeshBasicMaterial({
+                color: 0xfff0cf,
+                transparent: true,
+                opacity: 0.75,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            for (let i = 0; i < CONFIG.particles.dustCount; i++) {
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.scale.setScalar(0.6 + Math.random() * 1.2);
+                mainGroup.add(mesh);
+                particleSystem.push(new Particle(mesh, 'DUST', true));
+            }
+        }
+
+        /* =========================================================
+           六、彩旗装饰（聚合时淡入，散开时淡出）
+           ========================================================= */
+        function createDecor() {
+            decorGroup = new THREE.Group();
+            const colors = [0xf2a7a0, 0xf4cf87, 0xa8d9bf, 0x9fc4e8, 0xc6b0e6, 0xf3e2c1];
+            const shape = new THREE.Shape();
+            shape.moveTo(-0.62, 0);
+            shape.lineTo(0.62, 0);
+            shape.lineTo(0, -1.25);
+            shape.closePath();
+            const geo = new THREE.ShapeGeometry(shape);
+
+            const count = 11;
+            const flagTops = [];
+            for (let i = 0; i < count; i++) {
+                const t = i / (count - 1);
+                const theta = -WALL.span * 0.44 + WALL.span * 0.88 * t;
+                const sag = Math.sin(t * Math.PI) * 0.9;
+                const y = 12.9 - sag;
+                const mat = new THREE.MeshBasicMaterial({
+                    color: colors[i % colors.length],
+                    transparent: true,
+                    opacity: 1,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                });
+                decorMats.push(mat);
+
+                const flag = new THREE.Mesh(geo, mat);
+                flag.position.copy(wallPoint(theta, y, WALL.radius - 0.6));
+                flag.rotation.y = -theta;
+                flag.rotation.z = (Math.random() - 0.5) * 0.06;
+                decorGroup.add(flag);
+                flagTops.push(flag.position.clone());
+            }
+
+            const stringMat = new THREE.MeshBasicMaterial({
+                color: 0xf0d9a8,
+                transparent: true,
+                opacity: 0.8,
+                depthWrite: false
+            });
+            decorMats.push(stringMat);
+            const stringCurve = new THREE.CatmullRomCurve3(flagTops);
+            decorGroup.add(new THREE.Mesh(
+                new THREE.TubeGeometry(stringCurve, 100, 0.018, 5, false),
+                stringMat
+            ));
+
+            mainGroup.add(decorGroup);
+        }
+
+        /* =========================================================
+           六点五、画廊本体：弧形墙板、金色墙沿与基座
+           ========================================================= */
+        function makeWallTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 0, 512);
+            grad.addColorStop(0, '#4a4038');
+            grad.addColorStop(0.35, '#3a322c');
+            grad.addColorStop(0.72, '#272220');
+            grad.addColorStop(1, '#141312');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 64, 512);
+
+            for (let i = 0; i < 420; i++) {
+                ctx.fillStyle = 'rgba(255, 232, 194, ' + (Math.random() * 0.025) + ')';
+                ctx.fillRect(Math.random() * 64, Math.random() * 512, 1, 1);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.ClampToEdgeWrapping;
+            return tex;
+        }
+
+        function createGalleryStructure() {
+            const span = WALL.span;
+            const half = WALL.height / 2;
+            const thetaStart = Math.PI - span / 2;
+
+            // 弧形墙板：让画作有一面真正可以挂画的墙
+            const wallMat = new THREE.MeshStandardMaterial({
+                map: makeWallTexture(),
+                color: 0xffffff,
+                roughness: 0.95,
+                metalness: 0.02,
+                emissive: 0x100d09,
+                emissiveIntensity: 0.75,
+                transparent: true,
+                opacity: 1,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            decorMats.push(wallMat);
+
+            const wallGeo = new THREE.CylinderGeometry(
+                WALL.radius + 0.3, WALL.radius + 0.3,
+                WALL.height - 0.2, 96, 1, true,
+                thetaStart, span
+            );
+            wallGeo.translate(0, -0.5, WALL.centerZ);
+            decorGroup.add(new THREE.Mesh(wallGeo, wallMat));
+
+            // 基座
+            const baseMat = new THREE.MeshStandardMaterial({
+                color: 0x1c1813,
+                roughness: 0.9,
+                metalness: 0.08,
+                transparent: true,
+                opacity: 1,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            decorMats.push(baseMat);
+
+            const baseGeo = new THREE.CylinderGeometry(
+                WALL.radius + 0.8, WALL.radius + 0.8,
+                1.6, 96, 1, true,
+                thetaStart, span
+            );
+            baseGeo.translate(0, -half - 1.2, WALL.centerZ);
+            decorGroup.add(new THREE.Mesh(baseGeo, baseMat));
+
+            // 金色墙沿
+            const trimMat = new THREE.MeshStandardMaterial({
+                color: 0xe9c97f,
+                metalness: 1,
+                roughness: 0.28,
+                emissive: 0x4a2f08,
+                emissiveIntensity: 0.5,
+                transparent: true,
+                opacity: 1
+            });
+            decorMats.push(trimMat);
+
+            const arcTube = (yAt, radius, tubeRadius) => {
+                const points = [];
+                for (let i = 0; i <= 72; i++) {
+                    const theta = -span / 2 + span * (i / 72);
+                    points.push(wallPoint(theta, yAt(theta), radius));
+                }
+                const curve = new THREE.CatmullRomCurve3(points);
+                return new THREE.Mesh(new THREE.TubeGeometry(curve, 140, tubeRadius, 6, false), trimMat);
+            };
+
+            decorGroup.add(arcTube(() => wallTopY() - 0.02, WALL.radius + 0.04, 0.055));
+            decorGroup.add(arcTube(() => -half - 0.36, WALL.radius + 0.1, 0.08));
+
+            for (const dir of [-1, 1]) {
+                const theta = dir * (span / 2 - 0.004);
+                const points = [
+                    wallPoint(theta, -half - 0.36, WALL.radius + 0.04),
+                    wallPoint(theta, wallTopY() - 0.02, WALL.radius + 0.04)
+                ];
+                const curve = new THREE.LineCurve3(points[0], points[1]);
+                decorGroup.add(new THREE.Mesh(
+                    new THREE.TubeGeometry(curve, 1, 0.055, 6, false),
+                    trimMat
+                ));
+            }
+        }
+
+        /* =========================================================
+           七、画框与墙面布局
+           ========================================================= */
+        const frameOuterMat = new THREE.MeshStandardMaterial({
+            color: 0xe6d0a8,
+            roughness: 0.62,
+            metalness: 0.08
+        });
+        const frameGoldMat = new THREE.MeshStandardMaterial({
+            color: 0xe9c97f,
+            roughness: 0.3,
+            metalness: 0.9,
+            emissive: 0x3a2600,
+            emissiveIntensity: 0.35
+        });
+        const mountMat = new THREE.MeshStandardMaterial({
+            color: 0xfdf6e6,
+            roughness: 0.9,
+            metalness: 0.0
+        });
+
+        function addPhotoToScene(texture, options = {}) {
+            const photos = particleSystem.filter(p => p.type === 'PHOTO');
+            if (photos.length >= CONFIG.photos.max) {
+                showMsg('展墙最多先挂 ' + CONFIG.photos.max + ' 幅画啦');
+                return;
+            }
+
+            if (!options.sample && sampleMode) {
+                removeSamplePhotos();
+            }
+
+            const image = texture.image;
+            const aspect = image && image.width ? image.width / image.height : 1;
+            const longSide = 1.2;
+            const contentW = aspect >= 1 ? longSide : longSide * aspect;
+            const contentH = aspect >= 1 ? longSide / aspect : longSide;
+            const border = 0.16;
+            const frameW = contentW + border * 2;
+            const frameH = contentH + border * 2;
+
+            const group = new THREE.Group();
+
+            // 木质外框
+            const outer = new THREE.Mesh(
+                new THREE.BoxGeometry(frameW + 0.06, frameH + 0.06, 0.1),
+                frameOuterMat
+            );
+            group.add(outer);
+
+            // 金色内边
+            const goldLine = new THREE.Mesh(
+                new THREE.PlaneGeometry(frameW - 0.02, frameH - 0.02),
+                frameGoldMat
+            );
+            goldLine.position.z = 0.051;
+            group.add(goldLine);
+
+            // 白色卡纸
+            const mount = new THREE.Mesh(
+                new THREE.PlaneGeometry(frameW - 0.12, frameH - 0.12),
+                mountMat
+            );
+            mount.position.z = 0.054;
+            group.add(mount);
+
+            // 孩子的画
+            const photo = new THREE.Mesh(
+                new THREE.PlaneGeometry(contentW, contentH),
+                new THREE.MeshBasicMaterial({ map: texture, toneMapped: false })
+            );
+            photo.position.z = 0.057;
+            group.add(photo);
+
+            photoMeshGroup.add(group);
+
+            const particle = new Particle(group, 'PHOTO');
+            particle.frameW = frameW;
+            particle.frameH = frameH;
+            particle.isSample = !!options.sample;
+            particleSystem.push(particle);
+
+            updatePhotoLayout();
+            updateArtCount();
+        }
+
+        function updatePhotoLayout() {
+            const photos = particleSystem.filter(p => p.type === 'PHOTO');
+            const count = photos.length;
+            if (count === 0) return;
+
+            const portrait = camera && camera.aspect < 0.95;
+            const cols = Math.min(portrait ? 4 : CONFIG.photos.maxCols, Math.ceil(Math.sqrt(count)));
+            const rows = Math.ceil(count / cols);
+            const usableArc = WALL.span * (portrait ? 0.48 : 0.86);
+            const thetaStep = usableArc / cols;
+            const rowBand = WALL.height * 0.84;
+            const rowStep = rowBand / rows;
+            const radius = WALL.radius - 1.1;
+
+            photos.forEach((p, i) => {
+                const row = Math.floor(i / cols);
+                const col = i % cols;
+                const inRow = Math.min(cols, count - row * cols);
+                const offset = (cols - inRow) / 2;
+                const theta = -usableArc / 2 + thetaStep * (col + offset + 0.5);
+                const y = rowBand / 2 - rowStep * (row + 0.5);
+
+                const fitW = (thetaStep * radius * 0.82) / p.frameW;
+                const fitH = (rowStep * 0.8) / p.frameH;
+                const pref = CONFIG.photos.prefLongSide / Math.max(p.frameW, p.frameH);
+                const scale = Math.max(0.45, Math.min(pref, fitW, fitH, 5.8));
+
+                p.layoutScale = scale;
+                p.wallTheta = theta;
+                p.wallTilt = (p.jitter - 0.5) * 0.05;
+                p.focusScale = Math.min(
+                    Math.max(4.6, scale * 1.3),
+                    portrait ? 4.2 : 6.4
+                );
+
+                const thetaJitter = (p.jitter - 0.5) * thetaStep * 0.06;
+                const yJitter = (p.jitter - 0.5) * rowStep * 0.06;
+                p.posTree.copy(wallPoint(theta + thetaJitter, y + yJitter, radius));
+            });
+        }
+
+        function removeSamplePhotos() {
+            if (!sampleMode) return;
+            particleSystem.forEach(p => {
+                if (p.type === 'PHOTO' && p.isSample) {
+                    photoMeshGroup.remove(p.mesh);
+                }
+            });
+            particleSystem = particleSystem.filter(p => !(p.type === 'PHOTO' && p.isSample));
+            sampleMode = false;
+            if (STATE.focusTarget && !particleSystem.some(p => p.mesh === STATE.focusTarget)) {
+                STATE.focusTarget = null;
+                STATE.mode = 'TREE';
+            }
+            updatePhotoLayout();
+            updateArtCount();
+        }
+
+        function updateArtCount() {
+            const n = particleSystem.filter(p => p.type === 'PHOTO').length;
+            if (n === 0) {
+                artCountEl.textContent = '墙上还没有画';
+            } else if (sampleMode) {
+                artCountEl.textContent = '示例画作 ' + n + ' 幅 · 等你来挂画';
+            } else {
+                artCountEl.textContent = '墙上已有 ' + n + ' 幅画';
+            }
+        }
+
+        /* =========================================================
+           八、示例画作：用 Canvas 现画几张“孩子的画”
+           ========================================================= */
+        function makePaper(w, h) {
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#fbf3e1';
+            ctx.fillRect(0, 0, w, h);
+
+            for (let i = 0; i < 1100; i++) {
+                ctx.fillStyle = 'rgba(122, 94, 52, ' + (Math.random() * 0.05) + ')';
+                ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+            }
+
+            const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.15, w / 2, h / 2, Math.max(w, h) * 0.72);
+            grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            grad.addColorStop(1, 'rgba(150, 110, 60, 0.16)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+
+            return { canvas, ctx };
+        }
+
+        function fillPoly(ctx, pts, color) {
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function crayonPath(ctx, points, color, width, closed = false) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            for (let pass = 0; pass < 2; pass++) {
+                ctx.globalAlpha = pass === 0 ? 1 : 0.4;
+                ctx.beginPath();
+                points.forEach(([x, y], i) => {
+                    const jx = (Math.random() - 0.5) * 2.4;
+                    const jy = (Math.random() - 0.5) * 2.4;
+                    if (i === 0) ctx.moveTo(x + jx, y + jy);
+                    else ctx.lineTo(x + jx, y + jy);
+                });
+                if (closed) ctx.closePath();
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function crayonBlob(ctx, cx, cy, radius, stroke, fill) {
+            const pts = [];
+            const steps = 44;
+            for (let i = 0; i < steps; i++) {
+                const a = (i / steps) * Math.PI * 2;
+                const r = radius * (0.94 + Math.random() * 0.1);
+                pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+            }
+            if (fill) {
+                fillPoly(ctx, pts, fill);
+            }
+            crayonPath(ctx, pts, stroke, Math.max(7, radius * 0.12), true);
+        }
+
+        function crayonRect(ctx, x, y, w, h, stroke, fill, lw = 11) {
+            const pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+            if (fill) fillPoly(ctx, pts, fill);
+            crayonPath(ctx, pts, stroke, lw, true);
+        }
+
+        function drawSun(ctx, cx, cy, r, color) {
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2 + 0.12;
+                crayonPath(ctx, [
+                    [cx + Math.cos(a) * (r + 14), cy + Math.sin(a) * (r + 14)],
+                    [cx + Math.cos(a) * (r + 42), cy + Math.sin(a) * (r + 42)]
+                ], color, 9);
+            }
+            crayonBlob(ctx, cx, cy, r, '#d98a2b', color);
+        }
+
+        function drawHeart(ctx, cx, cy, size, color) {
+            ctx.save();
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + size * 0.55);
+            ctx.bezierCurveTo(cx - size * 1.5, cy - size * 0.35, cx - size * 0.55, cy - size * 1.5, cx, cy - size * 0.55);
+            ctx.bezierCurveTo(cx + size * 0.55, cy - size * 1.5, cx + size * 1.5, cy - size * 0.35, cx, cy + size * 0.55);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawCloud(ctx, x, y, s) {
+            const puffs = [[0, 0, 40], [-46, 10, 30], [46, 12, 32], [8, -22, 30]];
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            puffs.forEach(([dx, dy, r]) => {
+                ctx.moveTo(x + (dx + r) * s, y + dy * s);
+                ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2);
+            });
+            ctx.fill();
+            ctx.strokeStyle = '#a9cbe6';
+            ctx.lineWidth = 8;
+            puffs.forEach(([dx, dy, r]) => {
+                ctx.beginPath();
+                ctx.arc(x + dx * s, y + dy * s, r * s, Math.PI * 1.05, Math.PI * 1.95);
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function drawStar4(ctx, x, y, r, color) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x - r, y);
+            ctx.lineTo(x + r, y);
+            ctx.moveTo(x, y - r);
+            ctx.lineTo(x, y + r);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function toTexture(canvas) {
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+            return tex;
+        }
+
+        // 1. 太阳、小房子和树
+        function sampleHouse() {
+            const { canvas, ctx } = makePaper(640, 480);
+            crayonPath(ctx, [[20, 420], [170, 412], [340, 424], [510, 410], [620, 420]], '#75b06a', 12);
+            drawSun(ctx, 522, 98, 44, '#f0a63c');
+
+            fillPoly(ctx, [[140, 232], [330, 232], [330, 412], [140, 412]], '#f4e1c8');
+            crayonPath(ctx, [[140, 232], [330, 232], [330, 412], [140, 412]], '#b4532a', 12, true);
+            fillPoly(ctx, [[118, 238], [235, 130], [352, 238]], '#e0665a');
+            crayonPath(ctx, [[118, 238], [235, 130], [352, 238]], '#b8453c', 14, true);
+            crayonRect(ctx, 296, 158, 27, 62, '#8a5a35', '#cf8a5f');
+            crayonRect(ctx, 210, 316, 58, 96, '#8a5a35', '#a9713f');
+            crayonRect(ctx, 165, 264, 44, 44, '#4a83b8', '#a9d6f5');
+            crayonRect(ctx, 265, 264, 44, 44, '#4a83b8', '#a9d6f5');
+            crayonPath(ctx, [[187, 264], [187, 308]], '#4a83b8', 6);
+            crayonPath(ctx, [[165, 286], [209, 286]], '#4a83b8', 6);
+            crayonPath(ctx, [[287, 264], [287, 308]], '#4a83b8', 6);
+            crayonPath(ctx, [[265, 286], [309, 286]], '#4a83b8', 6);
+
+            ctx.fillStyle = 'rgba(205, 216, 232, 0.9)';
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                ctx.arc(318 + i * 12, 140 - i * 26, 14 - i * 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            crayonRect(ctx, 438, 300, 20, 116, '#8b5e3c', '#a9744c');
+            crayonBlob(ctx, 448, 258, 62, '#4f8f4a', '#7cc46f');
+            crayonBlob(ctx, 408, 302, 40, '#4f8f4a', '#7cc46f');
+            crayonBlob(ctx, 490, 304, 38, '#4f8f4a', '#7cc46f');
+
+            crayonPath(ctx, [[84, 168], [100, 152], [116, 168]], '#5b6b8c', 6);
+            crayonPath(ctx, [[132, 150], [148, 134], [164, 150]], '#5b6b8c', 6);
+            return toTexture(canvas);
+        }
+
+        // 2. 彩虹和云朵
+        function sampleRainbow() {
+            const { canvas, ctx } = makePaper(640, 480);
+            const bands = [
+                [292, '#e35d5d'], [258, '#ef9150'], [224, '#f3cc59'],
+                [190, '#77bf83'], [156, '#62a9dc'], [122, '#9b82cf']
+            ];
+            bands.forEach(([r, color]) => {
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 24;
+                ctx.lineCap = 'round';
+                for (let pass = 0; pass < 2; pass++) {
+                    ctx.beginPath();
+                    ctx.arc(320 + (pass ? 1.5 : -1.5), 452, r, Math.PI * 1.02, Math.PI * 1.98);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            drawCloud(ctx, 108, 352, 1.05);
+            drawCloud(ctx, 524, 342, 1.15);
+            drawHeart(ctx, 152, 176, 17, '#e2608c');
+            drawHeart(ctx, 486, 160, 14, '#e2608c');
+            crayonPath(ctx, [[24, 428], [200, 422], [420, 434], [616, 424]], '#7fb069', 11);
+            crayonPath(ctx, [[278, 156], [294, 140], [310, 156]], '#5b6b8c', 6);
+            crayonPath(ctx, [[336, 138], [352, 122], [368, 138]], '#5b6b8c', 6);
+            return toTexture(canvas);
+        }
+
+        // 3. 小猫
+        function sampleCat() {
+            const { canvas, ctx } = makePaper(512, 512);
+            drawHeart(ctx, 80, 120, 15, '#e9a0b4');
+            drawHeart(ctx, 432, 150, 12, '#e9a0b4');
+            drawStar4(ctx, 420, 96, 12, '#e2b64f');
+            drawStar4(ctx, 96, 400, 10, '#e2b64f');
+
+            fillPoly(ctx, [[150, 224], [176, 96], [262, 182]], '#f0bd8e');
+            crayonPath(ctx, [[150, 224], [176, 96], [262, 182]], '#b97b43', 11, true);
+            fillPoly(ctx, [[362, 224], [336, 96], [250, 182]], '#f0bd8e');
+            crayonPath(ctx, [[362, 224], [336, 96], [250, 182]], '#b97b43', 11, true);
+            fillPoly(ctx, [[184, 198], [196, 132], [236, 176]], '#f5a6a6');
+            fillPoly(ctx, [[328, 198], [316, 132], [276, 176]], '#f5a6a6');
+
+            crayonBlob(ctx, 256, 292, 126, '#b97b43', '#f2c49b');
+
+            ctx.save();
+            ctx.fillStyle = '#3f3229';
+            ctx.beginPath();
+            ctx.ellipse(214, 278, 13, 19, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(298, 278, 13, 19, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(219, 271, 4.5, 0, Math.PI * 2);
+            ctx.arc(303, 271, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            fillPoly(ctx, [[242, 314], [270, 314], [256, 328]], '#d97b8a');
+
+            ctx.save();
+            ctx.strokeStyle = '#8a5a3a';
+            ctx.lineWidth = 7;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(238, 334, 18, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.arc(274, 334, 18, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#b98a55';
+            ctx.lineWidth = 5;
+            [[-1, 1], [-1, 0], [-1, -1], [1, 1], [1, 0], [1, -1]].forEach(([sx, dir]) => {
+                ctx.beginPath();
+                ctx.moveTo(256 + sx * 92, 322 + dir * 14);
+                ctx.lineTo(256 + sx * 160, 318 + dir * 30);
+                ctx.stroke();
+            });
+            ctx.restore();
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(240, 140, 150, 0.4)';
+            ctx.beginPath();
+            ctx.arc(178, 330, 20, 0, Math.PI * 2);
+            ctx.arc(334, 330, 20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.save();
+            ctx.strokeStyle = '#e2608c';
+            ctx.lineWidth = 13;
+            ctx.beginPath();
+            ctx.arc(256, 392, 92, 0.12 * Math.PI, 0.88 * Math.PI);
+            ctx.stroke();
+            ctx.fillStyle = '#e9c25c';
+            ctx.beginPath();
+            ctx.arc(256, 452, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return toTexture(canvas);
+        }
+
+        // 4. 小花园
+        function sampleFlowers() {
+            const { canvas, ctx } = makePaper(480, 640);
+            crayonPath(ctx, [[14, 566], [140, 556], [300, 570], [468, 556]], '#7fb069', 12);
+            drawSun(ctx, 400, 108, 32, '#f0a63c');
+
+            const flowers = [[136, 470, '#e2608c'], [252, 436, '#f0b34c'], [352, 486, '#9b82cf']];
+            flowers.forEach(([x, baseY, color], idx) => {
+                const topY = baseY - 170 - idx * 8;
+                crayonPath(ctx, [[x, baseY], [x + (idx - 1) * 10, topY + 30]], '#5f9e52', 10);
+                crayonBlob(ctx, x - 30, topY + 96, 20, '#5f9e52', '#8cc977');
+                crayonBlob(ctx, x + 32, topY + 120, 18, '#5f9e52', '#8cc977');
+
+                for (let i = 0; i < 6; i++) {
+                    const a = (i / 6) * Math.PI * 2;
+                    crayonBlob(ctx, x + Math.cos(a) * 34, topY + Math.sin(a) * 34, 21, color, color);
+                }
+                crayonBlob(ctx, x, topY, 18, '#c98a2b', '#ffd76e');
+            });
+
+            fillPoly(ctx, [[330, 180], [356, 140], [382, 180]], '#f3a6c0');
+            fillPoly(ctx, [[330, 180], [300, 152], [324, 196]], '#f6bdcd');
+            crayonPath(ctx, [[356, 180], [356, 210]], '#8a6a3a', 7);
+
+            drawHeart(ctx, 90, 170, 15, '#e2608c');
+            drawStar4(ctx, 190, 120, 11, '#e2b64f');
+            return toTexture(canvas);
+        }
+
+        // 5. 小火箭
+        function sampleRocket() {
+            const { canvas, ctx } = makePaper(480, 640);
+            const stars = [[60, 80], [410, 60], [430, 300], [70, 390], [360, 170], [120, 540], [390, 540], [240, 60]];
+            stars.forEach(([x, y]) => drawStar4(ctx, x, y, 9, '#d9b56a'));
+
+            crayonBlob(ctx, 104, 160, 40, '#b8863b', '#e8c27a');
+            ctx.save();
+            ctx.strokeStyle = '#c9a24a';
+            ctx.lineWidth = 8;
+            ctx.beginPath();
+            ctx.ellipse(104, 160, 72, 20, -0.32, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            fillPoly(ctx, [[198, 440], [198, 300], [250, 190], [302, 300], [302, 440]], '#f4ece0');
+            crayonPath(ctx, [[198, 440], [198, 300], [250, 190], [302, 300], [302, 440]], '#6a7fa8', 10, true);
+            fillPoly(ctx, [[204, 306], [250, 196], [296, 306]], '#e0665a');
+            crayonPath(ctx, [[204, 306], [250, 196], [296, 306]], '#b8453c', 11, true);
+            crayonBlob(ctx, 250, 340, 27, '#3d6fa8', '#a9d6f5');
+
+            fillPoly(ctx, [[196, 384], [148, 458], [196, 442]], '#e0665a');
+            crayonPath(ctx, [[196, 384], [148, 458], [196, 442]], '#b8453c', 9, true);
+            fillPoly(ctx, [[304, 384], [352, 458], [304, 442]], '#e0665a');
+            crayonPath(ctx, [[304, 384], [352, 458], [304, 442]], '#b8453c', 9, true);
+
+            fillPoly(ctx, [[218, 444], [250, 528], [282, 444]], '#f6a23c');
+            fillPoly(ctx, [[230, 444], [250, 492], [270, 444]], '#f6d06c');
+            drawStar4(ctx, 250, 566, 13, '#f6c35c');
+            return toTexture(canvas);
+        }
+
+        // 6. 我的一家
+        function sampleFamily() {
+            const { canvas, ctx } = makePaper(640, 480);
+            drawSun(ctx, 82, 92, 38, '#f0a63c');
+            crayonPath(ctx, [[18, 432], [180, 424], [360, 436], [540, 424], [622, 432]], '#7fb069', 12);
+
+            const people = [[188, '#e0665a'], [320, '#5b8fc9'], [452, '#7fb069']];
+            people.forEach(([x, color], idx) => {
+                const headY = 250 - (idx === 1 ? 6 : 0);
+                const headR = idx === 1 ? 32 : 29;
+                crayonBlob(ctx, x, headY, headR, '#8a5a3a', '#f2c49b');
+
+                ctx.save();
+                ctx.fillStyle = '#4a3a2e';
+                ctx.beginPath();
+                ctx.arc(x - 9, headY - 4, 3.4, 0, Math.PI * 2);
+                ctx.arc(x + 9, headY - 4, 3.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#8a5a3a';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(x, headY + 7, 11, 0.15 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+                ctx.restore();
+
+                const shoulderY = headY + 44;
+                const hipY = shoulderY + 92;
+                crayonPath(ctx, [[x, shoulderY], [x, hipY]], color, 14);
+                crayonPath(ctx, [[x, shoulderY + 18], [x - 64, shoulderY + 52]], color, 12);
+                crayonPath(ctx, [[x, shoulderY + 18], [x + 64, shoulderY + 52]], color, 12);
+                crayonPath(ctx, [[x, hipY], [x - 28, hipY + 74]], color, 13);
+                crayonPath(ctx, [[x, hipY], [x + 28, hipY + 74]], color, 13);
+            });
+
+            drawHeart(ctx, 320, 120, 18, '#e2608c');
+            drawHeart(ctx, 246, 150, 12, '#f0a0b6');
+            drawHeart(ctx, 394, 150, 12, '#f0a0b6');
+            crayonPath(ctx, [[532, 300], [556, 272], [580, 300]], '#5b6b8c', 6);
+            return toTexture(canvas);
+        }
+
+        function maybeAddSampleArt() {
+            if (particleSystem.some(p => p.type === 'PHOTO')) return;
+            const factories = [sampleHouse, sampleRainbow, sampleCat, sampleFlowers, sampleRocket, sampleFamily];
+            sampleMode = true;
+            factories.forEach(factory => addPhotoToScene(factory(), { sample: true }));
+            updateArtCount();
+        }
+
+        /* =========================================================
+           九、本地画作与上传
+           ========================================================= */
+        async function loadPredefinedImages() {
+            const loader = new THREE.TextureLoader();
+            const probes = ['./images/1.jpg', './images/(1).jpg', './images/1.png', './images/(1).png'];
+            let firstPath = null;
+
+            for (const path of probes) {
+                try {
+                    const res = await fetch(path, { method: 'HEAD' });
+                    if (res.ok) {
+                        firstPath = path;
+                        break;
+                    }
+                } catch (err) {
+                    // 本地没有 images 目录是正常情况
+                }
+            }
+
+            if (!firstPath) return;
+
+            const loadOne = (path) => {
+                loader.load(path, (texture) => {
+                    texture.colorSpace = THREE.SRGBColorSpace;
+                    addPhotoToScene(texture);
+                }, undefined, () => {});
+            };
+
+            loadOne(firstPath);
+            for (let i = 2; i <= CONFIG.preload.scanCount; i++) {
+                loadOne('./images/(' + i + ').jpg');
+                loadOne('./images/' + i + '.jpg');
+                loadOne('./images/(' + i + ').png');
+                loadOne('./images/' + i + '.png');
+            }
+        }
+
+        function handleImageUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+
+            const images = files.filter(file => file.type.startsWith('image/'));
+            if (!images.length) {
+                showMsg('这些文件里没有找到图片哦');
+                return;
+            }
+
+            images.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    new THREE.TextureLoader().load(e.target.result, (texture) => {
+                        texture.colorSpace = THREE.SRGBColorSpace;
+                        addPhotoToScene(texture);
+                    });
+                };
+                reader.readAsDataURL(file);
+            });
+
+            event.target.value = '';
+        }
+
+        /* =========================================================
+           十、摄像头与手势
+           ========================================================= */
+        function setDebug(text) {
+            debugInfo.textContent = text;
+        }
+
+        async function initMediaPipe() {
+            if (isCameraRunning) return;
+
+            // 浏览器只允许 HTTPS / localhost 使用摄像头；普通局域网 http 地址会被拦
+            if (!window.isSecureContext) {
+                showMsg('手机要使用摄像头手势，需要 HTTPS 地址；当前是普通 http 地址，只能看画、拖拽和点选画作');
+                setDebug('手势：需要 HTTPS');
+                camBtnText.textContent = '需要 HTTPS';
+                return;
+            }
+
+            camBtnText.textContent = '正在准备…';
+            setDebug('手势：正在加载模型');
+
+            try {
+                const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
+                const vision = await FilesetResolver.forVisionTasks(
+                    'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm'
+                );
+                handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                    baseOptions: {
+                        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+                        delegate: 'GPU'
+                    },
+                    runningMode: 'VIDEO',
+                    numHands: 1
+                });
+
+                video = document.getElementById('webcam');
+                const constraints = {
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        frameRate: { ideal: 30 }
+                    }
+                };
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = stream;
+                video.addEventListener('loadeddata', predictWebcam);
+
+                document.getElementById('webcam-wrapper').style.opacity = '1';
+                isCameraRunning = true;
+                camBtn.classList.add('active');
+                camBtnText.textContent = '手势已开启';
+                setDebug('手势：挥挥手试试');
+            } catch (err) {
+                console.warn('手势初始化失败：', err);
+                let message = '手势没有打开成功，请再试一次';
+                if (!window.isSecureContext) {
+                    message = '手机摄像头需要 HTTPS 地址才能使用手势';
+                } else if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+                    message = '请允许使用摄像头，才能用手势看画';
+                } else if (!navigator.mediaDevices || location.protocol === 'file:') {
+                    message = '摄像头需要 HTTPS 或 localhost 才能使用，请用本地服务器打开页面';
+                } else if (err && err.name === 'NotFoundError') {
+                    message = '没有找到摄像头，请检查设备连接';
+                } else if (err && err.name === 'NotReadableError') {
+                    message = '摄像头被其他程序占用了，关掉再试试';
+                }
+                showMsg(message);
+                setDebug('手势：未开启');
+                camBtnText.textContent = '重试手势';
+            }
+        }
+
+        let lastVideoTime = -1;
+        function predictWebcam() {
+            if (!video) return;
+            if (video.currentTime !== lastVideoTime) {
+                lastVideoTime = video.currentTime;
+                if (handLandmarker) {
+                    const result = handLandmarker.detectForVideo(video, performance.now());
+                    processGestures(result);
+                }
+            }
+            requestAnimationFrame(predictWebcam);
+        }
+
+        function processGestures(result) {
+            if (result.landmarks && result.landmarks.length > 0) {
+                STATE.hand.detected = true;
+                const lm = result.landmarks[0];
+                STATE.hand.x = (lm[9].x - 0.5) * 2;
+                STATE.hand.y = (lm[9].y - 0.5) * 2;
+
+                const wrist = lm[0];
+                const middleMCP = lm[9];
+                const handSize = Math.hypot(middleMCP.x - wrist.x, middleMCP.y - wrist.y);
+                if (handSize < 0.02) return;
+
+                const tips = [lm[8], lm[12], lm[16], lm[20]];
+                let avgTipDist = 0;
+                tips.forEach(tip => {
+                    avgTipDist += Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+                });
+                avgTipDist /= 4;
+
+                const pinchDist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+                const extensionRatio = avgTipDist / handSize;
+                const pinchRatio = pinchDist / handSize;
+
+                // 和原项目一致的判定顺序：先看握拳，再看捏合，最后看张开
+                if (extensionRatio < 1.5) {
+                    STATE.mode = 'TREE';
+                    STATE.focusTarget = null;
+                } else if (pinchRatio < 0.35) {
+                    if (STATE.mode !== 'FOCUS') {
+                        const photos = particleSystem.filter(p => p.type === 'PHOTO');
+                        if (photos.length) {
+                            STATE.mode = 'FOCUS';
+                            STATE.focusTarget = photos[Math.floor(Math.random() * photos.length)].mesh;
+                        }
+                    }
+                } else if (extensionRatio > 1.7) {
+                    STATE.mode = 'SCATTER';
+                    STATE.focusTarget = null;
+                }
+
+                setDebug('手势：' + MODE_LABEL[STATE.mode]);
+            } else {
+                STATE.hand.detected = false;
+                if (isCameraRunning) setDebug('手势：等待手掌');
+            }
+        }
+
+        /* =========================================================
+           十一、交互
+           ========================================================= */
+        window.setMode = (mode) => {
+            if (mode === 'FOCUS_RANDOM') {
+                const photos = particleSystem.filter(p => p.type === 'PHOTO');
+                if (!photos.length) {
+                    showMsg('墙上还没有画，先挂上几幅吧');
+                    return;
+                }
+                STATE.mode = 'FOCUS';
+                STATE.focusTarget = photos[Math.floor(Math.random() * photos.length)].mesh;
+            } else {
+                STATE.mode = mode;
+                STATE.focusTarget = null;
+            }
+            syncModeUI();
+        };
+
+        function syncModeUI() {
+            if (STATE.mode === lastUIMode) return;
+            lastUIMode = STATE.mode;
+            const key = STATE.mode === 'FOCUS' ? 'FOCUS_RANDOM' : STATE.mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === key);
+            });
+        }
+
+        function showMsg(text) {
+            const box = document.getElementById('msg-box');
+            box.textContent = text;
+            box.classList.add('show');
+            clearTimeout(showMsg.timer);
+            showMsg.timer = setTimeout(() => box.classList.remove('show'), 3200);
+        }
+
+        function setupTouchAndClick() {
+            const container = document.getElementById('canvas-container');
+
+            container.addEventListener('pointerdown', (e) => {
+                STATE.touch.active = true;
+                STATE.touch.startX = e.clientX;
+                STATE.touch.startY = e.clientY;
+                STATE.touch.lastX = e.clientX;
+                STATE.touch.lastY = e.clientY;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!STATE.touch.active) return;
+                const deltaX = e.clientX - STATE.touch.lastX;
+                const deltaY = e.clientY - STATE.touch.lastY;
+                STATE.rotation.y += deltaX * 0.005;
+                STATE.rotation.x += deltaY * 0.002;
+                STATE.rotation.x = Math.max(-0.5, Math.min(0.5, STATE.rotation.x));
+                STATE.touch.lastX = e.clientX;
+                STATE.touch.lastY = e.clientY;
+            });
+
+            window.addEventListener('pointerup', () => {
+                STATE.touch.active = false;
+            });
+
+            container.addEventListener('click', (e) => {
+                const moved = Math.hypot(e.clientX - STATE.touch.startX, e.clientY - STATE.touch.startY);
+                if (moved > 10) return;
+
+                mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+                raycaster.setFromCamera(mouse, camera);
+
+                const intersects = raycaster.intersectObjects(mainGroup.children, true);
+                let clickedPhoto = null;
+                for (const hit of intersects) {
+                    let obj = hit.object;
+                    while (obj.parent && obj.parent !== mainGroup && obj.parent !== photoMeshGroup) {
+                        obj = obj.parent;
+                    }
+                    const particle = particleSystem.find(p => p.mesh === obj && p.type === 'PHOTO');
+                    if (particle) {
+                        clickedPhoto = particle;
+                        break;
+                    }
+                }
+
+                if (clickedPhoto) {
+                    STATE.mode = 'FOCUS';
+                    STATE.focusTarget = clickedPhoto.mesh;
+                    syncModeUI();
+                } else if (STATE.mode === 'FOCUS') {
+                    STATE.mode = 'TREE';
+                    STATE.focusTarget = null;
+                    syncModeUI();
+                }
+            });
+
+            let lastTap = 0;
+            container.addEventListener('touchend', (e) => {
+                const now = Date.now();
+                const tapLength = now - lastTap;
+                if (tapLength < 300 && tapLength > 0) {
+                    STATE.mode = (STATE.mode === 'SCATTER') ? 'TREE' : 'SCATTER';
+                    STATE.focusTarget = null;
+                    e.preventDefault();
+                }
+                lastTap = now;
+            });
+        }
+
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                updateCameraFraming();
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                composer.setSize(window.innerWidth, window.innerHeight);
+                updatePhotoLayout();
+            });
+
+            document.getElementById('file-input').addEventListener('change', handleImageUpload);
+            document.getElementById('folder-input').addEventListener('change', handleImageUpload);
+            camBtn.addEventListener('click', initMediaPipe);
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key.toLowerCase() === 'h') {
+                    document.body.classList.toggle('hide-ui');
+                }
+            });
+        }
+
+        /* =========================================================
+           十二、动画循环
+           ========================================================= */
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+
+            if (STATE.hand.detected && STATE.mode === 'SCATTER') {
+                // 张开手掌：用手的位置带着画作转动
+                const targetRotY = STATE.hand.x * Math.PI * 0.9;
+                const targetRotX = STATE.hand.y * Math.PI * 0.25;
+                STATE.rotation.y += (targetRotY - STATE.rotation.y) * Math.min(1, 3 * dt);
+                STATE.rotation.x += (targetRotX - STATE.rotation.x) * Math.min(1, 3 * dt);
+            } else if (STATE.touch.active) {
+                // 拖拽中，交给 pointermove
+            } else if (STATE.mode === 'TREE') {
+                // 展墙模式下轻轻摆动，像在展厅里慢慢走动
+                const sway = Math.sin(clock.elapsedTime * 0.25) * 0.18;
+                STATE.rotation.y += (sway - STATE.rotation.y) * Math.min(1, 1.2 * dt);
+                STATE.rotation.x += (0 - STATE.rotation.x) * Math.min(1, 1.5 * dt);
+            } else {
+                STATE.rotation.y += 0.06 * dt;
+                STATE.rotation.x += (0 - STATE.rotation.x) * Math.min(1, 1.5 * dt);
+            }
+
+            mainGroup.rotation.y = STATE.rotation.y;
+            mainGroup.rotation.x = STATE.rotation.x;
+            mainGroup.updateMatrixWorld(true);
+
+            // 聚焦的画作放在镜头前方，跟着镜头走
+            let focusLocal = null;
+            if (STATE.focusTarget) {
+                _inverse.copy(mainGroup.matrixWorld).invert();
+                _focusLocal.set(0, 1.8, camera.position.z - 16).applyMatrix4(_inverse);
+                focusLocal = _focusLocal;
+            }
+
+            for (const particle of particleSystem) {
+                particle.update(dt, STATE.mode, STATE.focusTarget, focusLocal);
+            }
+
+            const decorTarget = STATE.mode === 'TREE' ? 1 : 0;
+            decorOpacity += (decorTarget - decorOpacity) * Math.min(1, 4 * dt);
+            decorMats.forEach(mat => { mat.opacity = decorOpacity; });
+            decorGroup.visible = decorOpacity > 0.02;
+
+            syncModeUI();
+            composer.render();
+        }
+
+        // 调试用：在控制台可以查看相机、展墙和画作的真实数据
+        window.__gallery = {
+            get camera() { return camera; },
+            get scene() { return scene; },
+            get state() { return STATE; },
+            render() { composer.render(); },
+            get photos() {
+                return particleSystem
+                    .filter(p => p.type === 'PHOTO')
+                    .map(p => ({
+                        pos: p.mesh.position.toArray(),
+                        scale: p.layoutScale,
+                        theta: p.wallTheta,
+                        frameW: p.frameW,
+                        frameH: p.frameH
+                    }));
+            }
+        };
+
+        function settleScene() {
+            const previewMode = new URLSearchParams(location.search).get('mode');
+            if (previewMode === 'scatter') {
+                STATE.mode = 'SCATTER';
+            } else if (previewMode === 'focus') {
+                const photos = particleSystem.filter(p => p.type === 'PHOTO');
+                if (photos.length) {
+                    STATE.mode = 'FOCUS';
+                    STATE.focusTarget = photos[Math.floor(photos.length / 2)].mesh;
+                }
+            }
+
+            STATE.rotation.y = 0.12;
+            mainGroup.rotation.y = STATE.rotation.y;
+            mainGroup.updateMatrixWorld(true);
+
+            for (let step = 0; step < 220; step++) {
+                let focusLocal = null;
+                if (STATE.focusTarget) {
+                    _inverse.copy(mainGroup.matrixWorld).invert();
+                    _focusLocal.set(0, 1.8, camera.position.z - 16).applyMatrix4(_inverse);
+                    focusLocal = _focusLocal;
+                }
+                for (const particle of particleSystem) {
+                    particle.update(1 / 60, STATE.mode, STATE.focusTarget, focusLocal);
+                }
+            }
+
+            decorOpacity = STATE.mode === 'TREE' ? 1 : 0;
+            decorMats.forEach(mat => { mat.opacity = decorOpacity; });
+            decorGroup.visible = decorOpacity > 0.02;
+            syncModeUI();
+            composer.render();
+        }
+
+        function setupDebugPanel() {
+            if (!new URLSearchParams(location.search).has('debug')) return;
+            const panel = document.createElement('pre');
+            panel.id = 'debug-panel';
+            panel.style.cssText = 'position:fixed;left:12px;top:140px;z-index:9999;color:#8f8;background:rgba(0,0,0,.85);font:11px/1.6 monospace;padding:10px;white-space:pre-wrap;pointer-events:none;';
+            document.body.appendChild(panel);
+
+            setInterval(() => {
+                camera.updateMatrixWorld();
+                const project = (x, y, z) => {
+                    const v = new THREE.Vector3(x, y, z).project(camera);
+                    return [
+                        Math.round((v.x * 0.5 + 0.5) * window.innerWidth),
+                        Math.round((-v.y * 0.5 + 0.5) * window.innerHeight)
+                    ];
+                };
+                const photos = particleSystem.filter(p => p.type === 'PHOTO');
+                const first = photos[0];
+                panel.textContent = [
+                    '视口 ' + window.innerWidth + 'x' + window.innerHeight + ' 像素比 ' + window.devicePixelRatio,
+                    '画布 ' + renderer.domElement.width + 'x' + renderer.domElement.height,
+                    '相机 视角 ' + camera.fov + ' 比例 ' + camera.aspect.toFixed(3) + ' 位置 ' + camera.position.toArray().map(v => v.toFixed(1)).join(','),
+                    '旋转 ' + STATE.rotation.y.toFixed(3) + ' 模式 ' + STATE.mode,
+                    '画作 ' + photos.length,
+                    first ? '第1幅 位置 ' + first.mesh.position.toArray().map(v => v.toFixed(2)).join(',') + ' 大小 ' + first.layoutScale.toFixed(2) : '第1幅 -',
+                    '屏幕(0,0,-8) ' + project(0, 0, -8).join(','),
+                    '屏幕(20.7,0,6.5) ' + project(20.7, 0, 6.5).join(','),
+                    first ? '屏幕(第1幅) ' + project(...first.mesh.position.toArray()).join(',') : ''
+                ].join('\n');
+            }, 400);
+        }
+
+        init();
+    </script>
+</body>
+</html>
