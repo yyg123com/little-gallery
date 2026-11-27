@@ -14,6 +14,7 @@
 - **小彩旗**：墙头一串彩色三角旗，散开时淡出。
 - **示例画作**：第一次打开会先挂 6 幅用代码画的小画；上传真实画作后会自动撤下。
 - **全中文界面**，手机竖屏也做了适配。
+- **资源本地化**：Three.js、MediaPipe 引擎和手势模型都随站点一起托管，不依赖 Google Storage 或外部 CDN。
 
 ## 🎮 怎么玩
 
@@ -44,7 +45,7 @@ python -m http.server 8000
 
 部署到 GitHub Pages 后即可通过 HTTPS 访问；摄像头手势需要 HTTPS 或 localhost。
 
-> 首次打开需要联网加载 Three.js 和 MediaPipe 的模型；网络不通时页面会提示检查网络。
+> 第一次点「开启手势」会从本站加载约 16MB 的手势引擎和模型（`vendor/` + `models/`），建议用 Wi-Fi，加载完成后浏览器会缓存。
 
 ## 🛠️ 技术
 
@@ -53,12 +54,24 @@ python -m http.server 8000
 - **原生 JS（ES Modules）**：一个 HTML 文件就是全部逻辑
 - **Canvas 2D**：生成示例小画和墙面纹理
 
+## 📦 目录
+
+| 路径 | 说明 |
+| --- | --- |
+| `index.html` | 页面和全部交互逻辑 |
+| `models/hand_landmarker.task` | 手势模型（约 7.8MB，Apache-2.0） |
+| `models/LICENSE` | 手势模型的许可证 |
+| `vendor/three/` | Three.js 及后期处理 |
+| `vendor/mediapipe/` | MediaPipe 引擎（JS + wasm） |
+| `preview.png` | 预览图 |
+
 ## 💛 致谢
 
 本项目由 [electronicminer/gesture-Christmas_tree-3d_with_photo](https://github.com/electronicminer/gesture-Christmas_tree-3d_with_photo) 改造而来，保留原项目的手势识别与粒子交互思路，把圣诞树换成了孩子的画作展墙。
 
 - 原项目：MIT License，Copyright (c) 2025 Pan Wang
-- 手势识别：[MediaPipe](https://developers.google.com/mediapipe)
+- 手势识别：[MediaPipe](https://developers.google.com/mediapipe)（Apache-2.0）
+- 手势模型：Google MediaPipe，通过 npm 镜像 [`ptmaker-vision-models`](https://www.npmjs.com/package/ptmaker-vision-models) 获取
 - 3D 引擎：[Three.js](https://threejs.org/)
 
 孩子的画，值得一面墙。
